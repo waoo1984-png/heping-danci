@@ -558,7 +558,7 @@
     var rr = (S.reads || {})[w.id] || { good: 0, bad: 0 };
     return '<div class="uhead"><div class="back" data-act="recClose">←</div><div class="grow"><div class="uh-t">🎤 跟读对比</div><div class="uh-s">先听标准读音，再录自己，比一比</div></div>' + (rr.good ? '<span class="chip g">👍 ×' + rr.good + '</span>' : '') + '</div>' +
       '<div class="lcard"><span class="lcefr">跟读训练</span>' +
-        '<div class="len' + (w.en.length > 12 ? ' long' : '') + '">' + esc(w.en) + '</div>' +
+        '<div class="len' + (w.en.length > 12 ? ' long' : '') + '"' + (w.en.length > 20 ? ' style="font-size:23px"' : w.en.length > 16 ? ' style="font-size:26px"' : '') + '>' + esc(w.en) + '</div>' +
         '<div class="lipa">' + esc(w.ipa || '') + '</div>' +
         '<div class="lzh">' + esc(w.zh) + '</div>' +
       '</div>' +
@@ -818,7 +818,7 @@
     var h = '<div class="learn-top"><div class="back" data-act="backUnit">←</div><div class="bar"><i style="width:' + Math.round((G.i + 1) / u.words.length * 100) + '%"></i></div><div class="chip">' + (G.i + 1) + ' / ' + u.words.length + '</div></div>';
     h += '<div class="lcard">';
     h += '<span class="lcefr">' + (w.cefr ? esc(w.cefr) + ' · ' : '') + 'FCE</span>';
-    h += '<div class="len' + (w.en.length > 12 ? ' long' : '') + '"' + (w.en.length > 24 ? ' style="font-size:24px"' : w.en.length > 18 ? ' style="font-size:27px"' : '') + '>' + esc(w.en) + '</div>';
+    h += '<div class="len' + (w.en.length > 12 ? ' long' : '') + '"' + (w.en.length > 26 ? ' style="font-size:20px"' : w.en.length > 20 ? ' style="font-size:23px"' : w.en.length > 16 ? ' style="font-size:26px"' : '') + '>' + esc(w.en) + '</div>';
     h += '<div class="lipa">' + esc(w.ipa || '') + '</div>';
     h += '<div class="lzh">' + esc(w.zh) + '</div>';
     if (w.more) h += '<div class="lmore">' + esc(w.more) + '</div>';
@@ -1022,7 +1022,7 @@
         '<div class="qsub">瞄准并选出正确的英文</div></div>';
     } else {
       card = '<div class="qcard"><div class="qtag">物资识别 · 看英文选中文</div>' +
-        '<div class="qmain" style="font-size:' + (q.w.en.length > 20 ? 24 : q.w.en.length > 13 ? 31 : 46) + 'px">' + esc(q.w.en) + '</div>' +
+        '<div class="qmain" style="font-size:' + (q.w.en.length > 22 ? 21 : q.w.en.length > 16 ? 25 : q.w.en.length > 11 ? 31 : q.w.en.length > 8 ? 38 : 44) + 'px">' + esc(q.w.en) + '</div>' +
         (q.w.ipa ? '<div class="qipa">' + esc(q.w.ipa) + '</div>' : '') +
         '<div class="qsmallrow"><button class="btn sm ghost" data-act="say" data-arg="' + esc(q.w.en) + '">🔊 听读音</button></div></div>';
     }
