@@ -50,7 +50,7 @@
       name: '珈恒', rp: 0, coins: 0,
       prog: {}, wrong: {}, days: {}, badges: {}, flags: {},
       tickets: [], goal: null, reads: {}, team: {},
-      rate: 1, sfx: true, music: true, pin: '8888', best: {}, supplies: []
+      rate: 1, sfx: true, music: true, pin: '8888', best: {}, supplies: [], gdif: 2, games: {}
     };
   }
   var S;
@@ -393,6 +393,7 @@
       else if (kind === 'tick') { note(1046, t, 0.045, 'square', 0.06); }
       else if (kind === 'up') { note(720, t, 0.045, 'sine', 0.04, null, 980); }
       else if (kind === 'miss') { note(190, t, 0.06, 'sine', 0.06, null, 130); }
+      else if (kind === 'tone') { var tf = [392, 523, 659, 784][arg || 0] || 523; note(tf, t, 0.22, 'triangle', 0.17); note(tf * 2, t, 0.12, 'sine', 0.05); }
       else if (kind === 'loot') {
         var sc = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21], k = Math.min(Math.max((arg || 1) - 1, 0), sc.length - 1), f = 523.25 * Math.pow(2, sc[k] / 12);
         noise(t, 0.05, 0.16, 1800, 1.0);
@@ -588,7 +589,6 @@
   // ------------------------------------------------------------------ 视图状态
   var V = { name: 'home', u: null, m: null, tab: 'home' };
   var G = null;          // 学习 / 答题 / 结算 临时状态
-  var RG = null;         // 空投小游戏
   var DICT = { q: '' };
   var HIST = [];
   var parentOk = false, pinBuf = '';
@@ -625,8 +625,8 @@
       case 'learn': html = viewLearn(); showTab = false; break;
       case 'quiz': html = viewQuiz(); showTab = false; break;
       case 'result': html = viewResult(); showTab = false; break;
-      case 'airdrop': html = viewAirdrop(); showTab = false; break;
-      case 'drops': html = viewDrops(); break;
+      case 'game': html = viewGame(); showTab = false; break;
+      case 'drops': html = viewGames(); break;
       case 'armory': html = viewArmory(); break;
       case 'badges': html = viewBadges(); showTab = false; break;
       case 'wrong': html = viewWrong(); showTab = false; break;
@@ -640,7 +640,7 @@
     scr.innerHTML = html;
     scr.classList.toggle('notab', !showTab);
     tb.classList.toggle('hidden', !showTab);
-    if (showTab) tb.innerHTML = '<div class="inner">' + tabItem('home', '🏠', '大厅') + tabItem('maps', '🗺️', '地图') + tabItem('drops', '📦', '空投', (S.supplies || []).length) + tabItem('armory', '🎒', '军备') + tabItem('base', '🏆', '基地') + '</div>';
+    if (showTab) tb.innerHTML = '<div class="inner">' + tabItem('home', '🏠', '大厅') + tabItem('maps', '🗺️', '地图') + tabItem('drops', '🎮', '游戏', (S.supplies || []).length) + tabItem('armory', '🎒', '军备') + tabItem('base', '🏆', '基地') + '</div>';
     if (V.name === 'armory') refreshDict();
   }
   function tabItem(id, ic, label, badge) {
@@ -697,9 +697,9 @@
     var supList = supplies();
     if (supList.length) {
       var hasCp = false; supList.forEach(function (x) { if (x.coupon) hasCp = true; });
-      h += '<div class="mini mt12" data-act="go" data-arg="drops" style="border-color:rgba(255,194,26,.55);background:linear-gradient(120deg,#232f16,#141a0d)"><div class="ic">📦</div><div class="grow"><div class="tt">空投补给 · ' + supList.length + ' 个箱子待开</div><div class="ss">' + (hasCp ? '有一个箱子里藏着 5 元零花钱券 🎟️' : '舔空投：15 秒点 5 个 → 开箱拿 G 币') + '</div></div><span class="chip y">去开箱 ›</span></div>';
+      h += '<div class="mini mt12" data-act="go" data-arg="drops" style="border-color:rgba(255,194,26,.55);background:linear-gradient(120deg,#232f16,#141a0d)"><div class="ic">📦</div><div class="grow"><div class="tt">空投补给 · ' + supList.length + ' 个箱子待开</div><div class="ss">' + (hasCp ? '有一个箱子里藏着 5 元零花钱券 🎟️' : '点箱子玩「舔空投」→ 开箱拿 G 币') + '</div></div><span class="chip y">去开箱 ›</span></div>';
     } else {
-      h += '<div class="mini mt12" data-act="go" data-arg="drops"><div class="ic">📦</div><div class="grow"><div class="tt">空投补给</div><div class="ss">经典排位吃鸡 → 得空投箱 → 舔空投开奖励</div></div><div class="ar">›</div></div>';
+      h += '<div class="mini mt12" data-act="go" data-arg="drops"><div class="ic">🎮</div><div class="grow"><div class="tt">游戏中心 · 4 个小游戏赚 G 币</div><div class="ss">舔空投 · 狙击靶场 · 手雷投掷 · 拆弹密码（吃鸡得空投箱）</div></div><div class="ar">›</div></div>';
     }
 
     h += '<div class="duo mt12">' +
@@ -1287,8 +1287,18 @@
     return h;
   }
 
-  // ------------------------------------------------------------------ 空投补给（吃鸡得箱 → 舔空投开箱）
-  var lootTimer = null;
+  // ------------------------------------------------------------------ 游戏中心：空投开箱 + 4 个奖励小游戏
+  var MG = null;         // 当前小游戏状态
+  var mgTimer = 0;
+  var DIFFS = [{ id: 1, name: '简单', mul: 1 }, { id: 2, name: '普通', mul: 1.4 }, { id: 3, name: '困难', mul: 1.9 }];
+  var MG_KEYS = ['loot', 'sniper', 'nade', 'bomb'];
+  var MG_DEFS = {
+    loot: { name: '舔空投', icon: '📦', tag: '手速', desc: '空投箱冒出来就点，别碰 💣' },
+    sniper: { name: '狙击靶场', icon: '🎯', tag: '眼力', desc: '只打敌人 🎯，别打队友 🔵' },
+    nade: { name: '手雷投掷', icon: '💣', tag: '时机', desc: '力度条扫进黄区时按投掷' },
+    bomb: { name: '拆弹密码', icon: '🔐', tag: '记忆', desc: '记住 4 个按钮的闪烁顺序' }
+  };
+
   function supplies() { return S.supplies || (S.supplies = []); }
   function supplyOf(uid) {
     var r = null;
@@ -1301,201 +1311,468 @@
     save();
     return s;
   }
-  function viewDrops() {
+  function gameBest(k, dif) { return (S.games && S.games[k] && S.games[k][dif]) || 0; }
+  function mgNeed(k, dif, box) {
+    if (k === 'loot') return box ? 8 : [0, 7, 9, 11][dif];
+    if (k === 'sniper') return [0, 6, 8, 10][dif];
+    return 3;
+  }
+  function mgLater(fn, ms) {
+    if (!MG) return;
+    var id = setTimeout(fn, ms);
+    MG.touts = MG.touts || [];
+    MG.touts.push(id);
+  }
+  function mgStopTimer() {
+    if (mgTimer) { clearInterval(mgTimer); mgTimer = 0; }
+    if (MG && MG.touts) { MG.touts.forEach(clearTimeout); MG.touts = []; }
+  }
+
+  // ---------------- 游戏中心（底部「🎮 游戏」Tab）
+  function viewGames() {
     var list = supplies();
-    var h = '<div class="topbar"><div class="brand"><div class="mark" style="font-size:15px">📦</div><div class="grow"><h1>空投补给</h1><div class="sub">吃鸡得空投箱 → 舔空投 → 开箱拿奖励</div></div></div></div>';
+    var h = '<div class="topbar"><div class="brand"><div class="mark" style="font-size:15px">🎮</div><div class="grow"><h1>游戏中心</h1><div class="sub">空投开箱 · 小游戏赚 G 币</div></div></div></div>';
     if (list.length) {
-      h += '<div class="card glow"><div class="between"><div class="b" style="font-size:16px">待开补给箱 <span class="chip y" style="margin-left:4px">' + list.length + '</span></div><span class="small muted">点箱子开始舔空投</span></div>' +
+      h += '<div class="card glow"><div class="between"><div class="b" style="font-size:16px">📦 待开空投箱 <span class="chip y" style="margin-left:4px">' + list.length + '</span></div><span class="small muted">吃鸡得的，点箱子开</span></div>' +
         list.map(function (s) {
           return '<div class="led mt12" style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:var(--bg2);border:1px solid ' + (s.coupon ? 'rgba(255,194,26,.55)' : '#243019') + '" data-act="openSupply" data-arg="' + s.id + '">' +
             '<span style="font-size:26px">📦</span>' +
-            '<span class="grow"><b style="font-size:15px">第 ' + s.unitNo + ' 战区 · ' + esc(s.unitName || '') + '</b><br><span class="small muted">' + (s.coupon ? '🎟️ 这个箱子里藏着一张 5 元零花钱券！' : 'G 币 40~100') + '</span></span>' +
-            '<span class="chip y">舔空投 ›</span></div>';
+            '<span class="grow"><b style="font-size:15px">第 ' + s.unitNo + ' 战区 · ' + esc(s.unitName || '') + '</b><br><span class="small muted">' + (s.coupon ? '🎟️ 这个箱子里藏着一张 5 元零花钱券！' : '开箱：15 秒内舔到 8 个 → G 币 40~100') + '</span></span>' +
+            '<span class="chip y">开箱 ›</span></div>';
         }).join('') + '</div>';
     } else {
-      h += '<div class="card center" style="padding:22px 16px"><div style="font-size:54px;line-height:1">📦</div>' +
-        '<div class="b" style="font-size:19px;margin-top:6px">现在没有空投箱</div>' +
-        '<div class="small muted mt8">去战区打「经典排位」：10 题答对 8 题 = 吃鸡 →<br>空投箱 +1，回到这里就能舔空投开奖励</div>' +
-        '<button class="btn mt16" data-act="go" data-arg="maps">去打经典排位 →</button></div>';
+      h += '<div class="card"><div class="row"><div style="font-size:34px;flex:none">📦</div><div class="grow"><div class="b" style="font-size:15.5px">没有待开的空投箱</div><div class="small muted mt8">去战区打「经典排位」：10 题答对 8 题 = 吃鸡 → 空投箱 +1</div></div></div>' +
+        '<button class="btn sm mt12" data-act="go" data-arg="maps" style="min-height:42px">去打经典排位 →</button></div>';
     }
-    h += '<div class="mini mt12" data-act="openAirdrop" data-arg="free"><div class="ic">🎮</div><div class="grow"><div class="tt">手速练习 · 随时舔空投</div><div class="ss">15 秒点 5 个 · 成功 +10 🪙 · 不消耗空投箱</div></div><div class="ar">›</div></div>';
-    h += '<div class="card mt12"><div class="b">🪂 空投怎么玩</div>' +
+    var dif = S.gdif || 2;
+    h += '<div class="sec-title">小游戏 · 赚 G 币<span class="grow"></span><span class="act">难度</span></div>';
+    h += '<div class="seg">' + DIFFS.map(function (x) { return '<button class="' + (dif === x.id ? 'on' : '') + '" data-act="setGdif" data-arg="' + x.id + '">' + x.name + ' ×' + x.mul + '</button>'; }).join('') + '</div>';
+    h += '<div class="ggrid mt12">' + MG_KEYS.map(function (k) { return gameCard(k, dif); }).join('') + '</div>';
+    h += '<div class="card mt12"><div class="b">🎮 小游戏怎么玩</div>' +
       '<div class="small muted mt12" style="line-height:1.75">' +
-      '① <b style="color:var(--txt)">吃鸡得箱</b>：战区里「经典排位」10 题答对 8 题 → 吃鸡 → 空投箱 +1（可以攒着）<br>' +
-      '② <b style="color:var(--txt)">舔空投</b>：点上面的箱子 → 15 秒内点中 5 个空投箱就算成功<br>' +
-      '③ <b style="color:var(--txt)">开箱奖励</b>：G 币 40~100；<b style="color:var(--y)">每吃鸡 5 个战区</b>，那个箱子里还有一张 <b style="color:var(--y)">5 元零花钱券</b>（6 位口令 → 爸爸在家长模式确认 → 存钱罐）<br>' +
-      '④ 没舔中不要紧，箱子还在，可以重来' +
+      '· 4 个小游戏随便玩，<b style="color:var(--txt)">赢了才发 G 币</b>，难度越高奖励越多（×1 / ×1.4 / ×1.9）<br>' +
+      '· 小游戏不消耗空投箱；<b style="color:var(--y)">空投箱只能靠经典排位吃鸡得</b>，开箱奖励更厚（G 币 40~100，每 5 个战区还有一个 5 元券 🎟️）<br>' +
+      '· 每局结束会记下各难度的最高分' +
       '</div></div>';
     return h;
   }
-  function openAirdrop(arg) {
-    clearInterval(lootTimer); musStop();
-    var from = V.name;
-    if (arg === 'free') {
-      G = { free: true, supply: null, unit: null, from: from, opened: null };
-      RG = null;
-      V = { name: 'airdrop', u: V.u, m: V.m, tab: 'drops' };
-      render(); window.scrollTo(0, 0);
-      return;
-    }
+  function gameCard(k, dif) {
+    var d = MG_DEFS[k], best = gameBest(k, dif);
+    return '<div class="gcard" data-act="openGame" data-arg="' + k + '"><div class="gi">' + d.icon + '</div>' +
+      '<div class="gt">' + d.name + '<span class="tag">' + d.tag + '</span></div>' +
+      '<div class="gs">' + d.desc + '</div>' +
+      '<div class="gb"><span>最高 ' + best + '</span><span class="chip y">玩 ›</span></div></div>';
+  }
+
+  // ---------------- 打开 / 退出小游戏
+  function openGame(k, supply) {
+    mgStopTimer();
+    MG = { k: k, box: !!supply, supply: supply || null, dif: supply ? 2 : (S.gdif || 2), state: 'intro', touts: [] };
+    MG.need = mgNeed(k, MG.dif, MG.box);
+    V = { name: 'game', u: V.u, m: V.m, tab: 'drops' };
+    render(); window.scrollTo(0, 0);
+  }
+  function openSupply(arg) {
     var s = null;
     supplies().forEach(function (x) { if (!s && (x.id === arg || x.unitId === arg)) s = x; });
-    var u = s ? BY_ID[s.unitId] : BY_ID[arg];
-    if (!s && u && prog(u).pass && !prog(u).rewarded) s = addSupply(u, prog(u).coupon && !prog(u).couponPaid);
     if (!s) {
-      toast('没有待开的空投箱：经典排位吃鸡就能得一个');
-      nav('drops');
-      return;
+      var u = BY_ID[arg];
+      if (u && prog(u).pass && !prog(u).rewarded) s = addSupply(u, prog(u).coupon && !prog(u).couponPaid);
     }
-    u = BY_ID[s.unitId];
-    G = { supply: s, free: false, unit: u, from: from, opened: null };
-    RG = null;
-    V = { name: 'airdrop', u: u.id, m: u.map.id, tab: 'drops' };
+    if (!s) { toast('没有待开的空投箱：经典排位吃鸡就能得一个'); nav('drops'); return; }
+    openGame('loot', s);
+  }
+  function openAirdrop(arg) {
+    if (arg === 'free') { openGame('loot', null); return; }
+    openSupply(arg);
+  }
+  function mgExit() {
+    mgStopTimer();
+    MG = null;
+    V = { name: 'drops', u: V.u, m: V.m, tab: 'drops' };
     render(); window.scrollTo(0, 0);
   }
-  function viewAirdrop() {
-    if (!G) { V.name = 'drops'; return viewDrops(); }
-    var s = G.supply, u = G.unit;
-    if (RG && RG.state === 'playing') {
-      var cells = '';
-      for (var i = 0; i < 9; i++) cells += '<button class="loot" data-act="loot" data-arg="' + i + '"><span class="crate">' + RG.icon[i % RG.icon.length] + '</span></button>';
-      var secs = Math.max(0, Math.ceil((RG.end - Date.now()) / 1000));
-      return '<div class="hud"><div class="back" data-act="closeAirdrop">←</div><div class="bar"><i id="lootbar" style="width:100%"></i></div><div class="cnt">' + secs + 's</div></div>' +
-        '<div class="bhud"><div class="bh">📦 已舔 <b class="y">' + RG.got + '</b> / 5</div><div class="bh" style="margin-left:auto">🎯 15 秒内点 5 个</div></div>' +
-        '<div class="card flat" style="padding:11px 13px"><div class="small b center">空投箱随机冒出来，只停 0.7 秒，手快！</div></div>' +
-        '<div class="loots">' + cells + '</div>';
-    }
-    if (RG && RG.state === 'done') {
-      if (RG.won) {
-        var rest = REWARD_EVERY - (passedCount() % REWARD_EVERY === 0 ? REWARD_EVERY : passedCount() % REWARD_EVERY);
-        var title = G.free ? '手速不错！' : '空投到手！';
-        var sub = G.free ? ('练习完成 · G 币 +' + RG.gain) : ('舔到 ' + RG.got + ' 个空投箱 · G 币 +' + RG.gain);
-        return '<div class="result-hero win"><div class="chick">📦</div><div class="rtitle">' + title + '</div>' +
-            '<div class="rsub">' + sub + '</div>' +
-            (RG.ticket ? '<div><span class="rrank">5 元零花钱券</span></div>' : '') + '</div>' +
-          (RG.ticket
-            ? '<div class="card mt12" style="background:#0c1108"><div class="b">🎟️ 5 元零花钱券</div><div class="small muted mt8">把这 6 位口令给爸爸看，爸爸在「家长模式」里确认后，钱就到存钱罐啦。</div><div class="code mt12">' + RG.ticket.code + '</div><div class="small muted mt12 center">第 ' + RG.ticket.unitNo + ' 战区 · ' + esc(RG.ticket.unitName || '') + '</div></div>'
-            : (G.free ? '<div class="card mt12 center"><div class="small muted">练习模式不消耗空投箱；去经典排位吃鸡得箱子吧 🍗</div></div>'
-                      : '<div class="card mt12 center"><div class="small muted">再吃鸡 <b style="color:var(--y)">' + rest + '</b> 个战区，下一个空投里就有 5 元券 🎟️</div></div>')) +
-          newBadgesCard() +
-          '<div class="mt16">' +
-            (RG.ticket ? '<button class="btn" data-act="goPiggy">去存钱罐看看 →</button><div class="mt12"></div>' : '') +
-            (supplies().length ? '<button class="btn green" data-act="go" data-arg="drops">还有 ' + supplies().length + ' 个箱子 → 回空投页</button><div class="mt12"></div>' : '') +
-            '<button class="btn ghost" data-act="closeAirdrop">' + (G.free ? '回空投页' : '返回') + '</button>' +
-          '</div>';
-      }
-      return '<div class="result-hero lose"><div class="chick">📦</div><div class="rtitle">只舔到 ' + RG.got + ' 个</div><div class="rsub">差 ' + (5 - RG.got) + ' 个，手速再快一点！' + (G.free ? '' : ' 箱子还在，再来一次。') + '</div></div>' +
-        '<div class="mt16"><button class="btn green" data-act="playLoot">再舔一次</button><div class="mt12"></div><button class="btn ghost" data-act="closeAirdrop">先不玩了</button></div>';
-    }
-    if (G.free) {
-      return '<div class="uhead"><div class="back" data-act="closeAirdrop">←</div><div class="grow"><div class="uh-t">🎮 手速练习 · 舔空投</div><div class="uh-s">随时能玩 · 成功 +10 🪙 · 不消耗空投箱</div></div></div>' +
-        '<div class="card center" style="padding:22px 16px">' +
-          '<div style="font-size:66px;line-height:1">📦</div>' +
-          '<div class="b" style="font-size:21px;margin-top:6px">舔空投</div>' +
-          '<div class="small muted mt8">15 秒内点中 5 个空投箱</div>' +
-          '<div class="hazard mt12"></div>' +
-          '<button class="btn green mt16" data-act="playLoot">开始练手速</button>' +
-        '</div>' +
-        '<div class="card mt12 center"><div class="small muted">想吃鸡拿真奖励？去战区打「经典排位」→ 吃鸡得空投箱 → 回「空投」页开箱 🍗</div></div>';
-    }
-    return '<div class="uhead"><div class="back" data-act="closeAirdrop">←</div><div class="grow"><div class="uh-t">📦 空投补给箱</div><div class="uh-s">第 ' + u.no + ' 战区 · ' + esc(u.name) + '</div></div>' + (s.coupon ? '<span class="chip y">🎟️ 5 元券</span>' : '') + '</div>' +
-      '<div class="card center" style="padding:22px 16px">' +
-        '<div style="font-size:66px;line-height:1">📦</div>' +
-        '<div class="b" style="font-size:21px;margin-top:6px">开箱：舔空投</div>' +
-        '<div class="small muted mt8">15 秒内点中 5 个空投箱，箱子就是你的</div>' +
+  function setGdif(a) {
+    var d = parseInt(a, 10);
+    if (!(d >= 1 && d <= 3)) return;
+    S.gdif = d; save();
+    if (MG && !MG.box) { MG.dif = d; MG.need = mgNeed(MG.k, d, false); }
+    render();
+  }
+
+  // ---------------- 小游戏画面
+  function viewGame() {
+    if (!MG) { V.name = 'drops'; return viewGames(); }
+    var d = MG_DEFS[MG.k];
+    if (MG.state === 'intro') {
+      var dif = DIFFS[MG.dif - 1];
+      var h = '<div class="uhead"><div class="back" data-act="mgExit">←</div><div class="grow"><div class="uh-t">' + d.icon + ' ' + d.name + (MG.box ? ' · 开箱' : '') + '</div><div class="uh-s">' +
+        (MG.box ? '空投补给箱 · 第 ' + MG.supply.unitNo + ' 战区 ' + esc(MG.supply.unitName || '') : '难度 ' + dif.name + ' · 奖励 ×' + dif.mul) + '</div></div>' +
+        (MG.box && MG.supply.coupon ? '<span class="chip y">🎟️ 5 元券</span>' : '') + '</div>';
+      h += '<div class="card center" style="padding:22px 16px"><div style="font-size:62px;line-height:1">' + d.icon + '</div>' +
+        '<div class="b" style="font-size:21px;margin-top:6px">' + d.name + '</div>' +
+        '<div class="small muted mt8" style="line-height:1.7">' + mgRuleText() + '</div>' +
         '<div class="hazard mt12"></div>' +
-        '<div class="small muted mt12">奖励：G 币 40~100' + (s.coupon ? '<br><b style="color:var(--y)">这个箱子里还藏着一张 5 元零花钱券 🎟️</b>' : '') + '</div>' +
-        '<button class="btn green mt16" data-act="playLoot">开始舔空投</button>' +
+        (!MG.box ? '<div class="seg mt12">' + DIFFS.map(function (x) { return '<button class="' + (MG.dif === x.id ? 'on' : '') + '" data-act="setGdif" data-arg="' + x.id + '">' + x.name + ' ×' + x.mul + '</button>'; }).join('') + '</div>' : '') +
+        '<div class="small muted mt12">' + (MG.box ? ('奖励：G 币 40~100' + (MG.supply.coupon ? ' + <b style="color:var(--y)">5 元零花钱券 🎟️</b>' : '')) : ('奖励：G 币（赢了才有）· 本难度最高分 ' + gameBest(MG.k, MG.dif))) + '</div>' +
+        '<button class="btn green mt16" data-act="mgStart">' + (MG.box ? '开始 · 开箱' : '开始挑战') + '</button>' +
       '</div>' +
-      '<div class="center small muted mt12">没舔中也没关系，箱子不会丢</div>';
-  }
-  function playLoot() {
-    if (!G) return;
-    clearInterval(lootTimer);
-    RG = { state: 'playing', got: 0, end: Date.now() + 15000, left: 15, won: false, gain: 0, ticket: null,
-      slots: [null, null, null, null, null, null, null, null, null], icon: ['📦', '🎁', '🪖', '🛡️', '🎒', '🍗', '💊', '🧃', '🔫'] };
-    render(); window.scrollTo(0, 0);
-    musStart();
-    lootTimer = setInterval(lootTick, 100);
-  }
-  function lootTick() {
-    if (!RG || RG.state !== 'playing') return;
-    var left = RG.end - Date.now();
-    var bar = document.getElementById('lootbar');
-    if (bar) bar.style.width = Math.max(0, left / 15000 * 100) + '%';
-    var sec = Math.max(0, Math.ceil(left / 1000));
-    if (sec !== RG.left) {
-      RG.left = sec;
-      if (sec <= 5 && sec > 0) sfx('tick');
-      var c = document.querySelector('.hud .cnt'); if (c) c.textContent = sec + 's';
+      '<div class="center small muted mt12">' + (MG.box ? '没成功箱子不会丢，可以再来' : '小游戏不消耗空投箱；空投箱要靠经典排位吃鸡获得') + '</div>';
+      return h;
     }
-    if (left <= 0) { finishLoot(); return; }
-    if (Math.random() < 0.44) {
-      var free = [];
-      for (var i = 0; i < 9; i++) if (RG.slots[i] === null) free.push(i);
-      if (free.length) {
-        var idx = pick(free);
-        var el = document.querySelector('.loot[data-arg="' + idx + '"]');
-        if (el) { el.classList.add('up'); sfx('up'); }
-        RG.slots[idx] = setTimeout((function (i) {
-          return function () {
-            if (!RG || RG.state !== 'playing') return;
-            RG.slots[i] = null;
-            var e = document.querySelector('.loot[data-arg="' + i + '"]');
-            if (e) e.classList.remove('up');
-          };
-        })(idx), 620 + Math.random() * 260);
+    if (MG.state === 'playing') {
+      if (MG.k === 'loot') return playLootHtml();
+      if (MG.k === 'sniper') return playSniperHtml();
+      if (MG.k === 'nade') return playNadeHtml();
+      return playBombHtml();
+    }
+    return gameDoneHtml();
+  }
+  function mgRuleText() {
+    if (MG.k === 'loot') return '15 秒内点中 <b style="color:var(--y)">' + MG.need + '</b> 个空投箱' + (MG.box ? ' → 开箱成功' : '算赢') + '<br>💣 是假箱子，点到 −1';
+    if (MG.k === 'sniper') return '15 秒内击倒 <b style="color:var(--y)">' + MG.need + '</b> 个敌人 🎯 算赢<br>🔵 是队友，打中 −2';
+    if (MG.k === 'nade') return '一共 5 颗手雷，命中 <b style="color:var(--y)">3</b> 颗算赢<br>力度条扫进黄区时按「投掷」<br>正中靶心还有额外奖励';
+    return '3 轮密码，每轮按钮会依次闪一遍<br>记住顺序，照着按一遍<br>按错就拆弹失败';
+  }
+  function playLootHtml() {
+    var cells = '';
+    for (var i = 0; i < 9; i++) cells += '<button class="loot" data-act="loot" data-arg="' + i + '"><span class="crate"></span></button>';
+    return '<div class="hud"><div class="back" data-act="mgExit">←</div><div class="bar"><i id="mgbar" style="width:100%"></i></div><div class="cnt" id="mgtimer">15s</div></div>' +
+      '<div class="bhud"><div class="bh">📦 已舔 <b class="y" id="mgscore">' + MG.got + '</b> / ' + MG.need + '</div><div class="bh" style="margin-left:auto">💣 别点假箱子</div></div>' +
+      '<div class="card flat" style="padding:11px 13px"><div class="small b center">空投箱随机冒出来，手快！</div></div>' +
+      '<div class="loots">' + cells + '</div>';
+  }
+  function playSniperHtml() {
+    var cells = '';
+    for (var i = 0; i < 9; i++) cells += '<button class="cell" data-act="sniperHit" data-arg="' + i + '"><span class="tgt"></span></button>';
+    return '<div class="hud"><div class="back" data-act="mgExit">←</div><div class="bar"><i id="mgbar" style="width:100%"></i></div><div class="cnt" id="mgtimer">15s</div></div>' +
+      '<div class="bhud"><div class="bh">🎯 击杀 <b class="y" id="sgk">' + MG.kills + '</b> / ' + MG.need + '</div><div class="bh">🩸 误伤 <b class="r" id="sga">' + MG.friendly + '</b></div><div class="bh" style="margin-left:auto">🔵 别打队友</div></div>' +
+      '<div class="card flat" style="padding:11px 13px"><div class="small b center">只打 🎯 敌人；🔵 队友打中 −2</div></div>' +
+      '<div class="arena">' + cells + '</div>';
+  }
+  function playNadeHtml() {
+    return '<div class="hud"><div class="back" data-act="mgExit">←</div><div class="bar"><i style="width:' + Math.round((MG.thrown / 5) * 100) + '%"></i></div><div class="cnt">' + Math.min(5, MG.thrown + 1) + '/5</div></div>' +
+      '<div class="bhud"><div class="bh">💣 命中 <b class="y" id="ngh">' + MG.hits + '</b> / ' + MG.need + '</div><div class="bh">✨ 完美 <b id="ngp">' + MG.perfect + '</b></div><div class="bh" style="margin-left:auto">5 颗手雷</div></div>' +
+      '<div class="card flat" style="padding:14px 14px 10px"><div class="nmsg ' + (MG.msgCls || '') + '" id="nmsg">' + esc(MG.msg || '力度条扫到黄区时按「投掷」') + '</div>' +
+      '<div class="nadebar"><div class="nzone" style="left:' + MG.zoneLo + '%;width:' + (MG.zoneHi - MG.zoneLo) + '%"></div><div class="npointer" id="npointer" style="left:' + (MG.npos || 0).toFixed(1) + '%"></div></div>' +
+      '<div class="nticks"><span>0</span><span>100</span></div></div>' +
+      '<button class="btn big' + (MG.wait ? ' ghost' : '') + '" data-act="nadeTap"' + (MG.wait ? ' disabled' : '') + '>💣 投掷！</button>';
+  }
+  function playBombHtml() {
+    return '<div class="hud"><div class="back" data-act="mgExit">←</div><div class="bar"><i style="width:' + Math.round((MG.doneRounds / 3) * 100) + '%"></i></div><div class="cnt">' + Math.min(3, MG.doneRounds + 1) + '/3</div></div>' +
+      '<div class="bhud"><div class="bh">🔐 第 <b class="y">' + Math.min(3, MG.doneRounds + 1) + '</b> / 3 轮</div><div class="bh" style="margin-left:auto">本轮 ' + MG.seq.length + ' 个按钮</div></div>' +
+      '<div class="card flat" style="padding:12px 14px"><div class="b center" id="bstatus">' + esc(MG.bmsg || '看好了…') + '</div></div>' +
+      '<div class="pads">' + [0, 1, 2, 3].map(function (i) { return '<button class="pad p' + i + '" data-act="bombTap" data-arg="' + i + '"></button>'; }).join('') + '</div>';
+  }
+  function gameDoneHtml() {
+    var win = MG.won;
+    var title = win ? (MG.box ? '空投到手！' : '挑战成功！') : (MG.box ? '没成功，箱子还在' : '差一点！');
+    var chick = MG.box ? '📦' : (win ? '🏆' : '💪');
+    var sub = '';
+    if (MG.k === 'loot') sub = '舔到 ' + MG.score + ' 个 / 需要 ' + MG.need;
+    else if (MG.k === 'sniper') sub = '击杀 ' + MG.kills + ' · 误伤 ' + MG.friendly + ' / 需要 ' + MG.need + ' 杀';
+    else if (MG.k === 'nade') sub = '命中 ' + MG.score + ' / 5 · 完美 ' + MG.perfect;
+    else sub = '拆掉 ' + MG.score + ' / ' + MG.need + ' 轮';
+    var h = '<div class="result-hero ' + (win ? 'win' : 'lose') + '"><div class="chick">' + chick + '</div><div class="rtitle">' + title + '</div><div class="rsub">' + sub + '</div>' +
+      (MG.gain ? '<div><span class="rrank">+ ' + MG.gain + ' 🪙</span></div>' : '') +
+      (MG.ticket ? '<div class="mt8"><span class="rrank">5 元零花钱券</span></div>' : '') +
+      (MG.newBest ? '<div class="mt8"><span class="chip y">🏁 新纪录 ' + MG.score + '</span></div>' : '') + '</div>';
+    if (MG.ticket) h += '<div class="card mt12" style="background:#0c1108"><div class="b">🎟️ 5 元零花钱券</div><div class="small muted mt8">把这 6 位口令给爸爸看，爸爸在「家长模式」里确认后，钱就到存钱罐啦。</div><div class="code mt12">' + MG.ticket.code + '</div><div class="small muted mt12 center">第 ' + MG.ticket.unitNo + ' 战区 · ' + esc(MG.ticket.unitName || '') + '</div></div>';
+    if (MG.box && win && !MG.ticket) {
+      var rest = REWARD_EVERY - (passedCount() % REWARD_EVERY === 0 ? REWARD_EVERY : passedCount() % REWARD_EVERY);
+      h += '<div class="card mt12 center"><div class="small muted">再吃鸡 <b style="color:var(--y)">' + rest + '</b> 个战区，下一个空投箱里就有 5 元券 🎟️</div></div>';
+    }
+    if (!win && MG.box) h += '<div class="card mt12 center"><div class="small muted">箱子不会丢——直接「再来一次」，或回游戏中心再点它</div></div>';
+    h += badgesCardFor(MG.badges);
+    h += '<div class="mt16">' +
+      (MG.ticket ? '<button class="btn" data-act="goPiggy">去存钱罐看看 →</button><div class="mt12"></div>' : '') +
+      ((!MG.box || !win) ? '<button class="btn ' + (win ? 'ghost' : 'green') + '" data-act="mgAgain">🔁 ' + (MG.box ? '再舔一次' : '再来一局') + '</button><div class="mt12"></div>' : '') +
+      '<button class="btn ghost" data-act="mgExit">回游戏中心</button></div>';
+    return h;
+  }
+  function badgesCardFor(list) {
+    if (!list || !list.length) return '';
+    return '<div class="card mt12 glow"><div class="b">🏅 解锁成就 <span class="chip y" style="margin-left:6px">+' + (list.length * 20) + ' 🪙</span></div><div class="row wrap mt8">' +
+      list.map(function (id) { var b = badgeById(id); return '<span class="chip y">' + b.icon + ' ' + esc(b.name) + '</span>'; }).join('') + '</div></div>';
+  }
+
+  // ---------------- 开始 / 重开
+  function mgStart() {
+    if (!MG || MG.state === 'playing') return;
+    mgStopTimer();
+    MG.state = 'playing'; MG.t0 = Date.now(); MG.newBest = false; MG.badges = null; MG.ticket = null; MG.gain = 0; MG.lastSec = 0;
+    if (MG.k === 'loot') {
+      var c = [0, { rate: .16, life: [900, 1250], need: 7, bomb: .08 }, { rate: .22, life: [700, 980], need: 9, bomb: .15 }, { rate: .28, life: [520, 760], need: 11, bomb: .22 }][MG.dif];
+      MG.rate = c.rate; MG.life = c.life; MG.bombP = c.bomb; MG.need = MG.box ? 8 : c.need;
+      MG.got = 0; MG.slots = [null, null, null, null, null, null, null, null, null]; MG.end = MG.t0 + 15000;
+    } else if (MG.k === 'sniper') {
+      var c2 = [0, { rate: .14, life: [1000, 1300], ally: .18, need: 6 }, { rate: .20, life: [750, 1050], ally: .25, need: 8 }, { rate: .27, life: [550, 800], ally: .32, need: 10 }][MG.dif];
+      MG.rate = c2.rate; MG.life = c2.life; MG.allyP = c2.ally; MG.need = c2.need;
+      MG.kills = 0; MG.friendly = 0; MG.slots = [null, null, null, null, null, null, null, null, null]; MG.end = MG.t0 + 15000;
+    } else if (MG.k === 'nade') {
+      var c3 = [0, { period: 1800, width: 30 }, { period: 1300, width: 22 }, { period: 950, width: 15 }][MG.dif];
+      MG.period = c3.period; MG.width = c3.width; MG.need = 3;
+      MG.hits = 0; MG.perfect = 0; MG.thrown = 0; MG.wait = false; MG.msg = ''; MG.msgCls = '';
+      nadeZone(); MG.npos = 0;
+    } else {
+      var c4 = [0, { lens: [3, 3, 4], flash: 650, gap: 260 }, { lens: [4, 4, 5], flash: 520, gap: 200 }, { lens: [5, 5, 6], flash: 400, gap: 160 }][MG.dif];
+      MG.lens = c4.lens; MG.flash = c4.flash; MG.gap = c4.gap;
+      MG.doneRounds = 0; MG.roundIdx = 0; MG.accept = false; MG.need = 3;
+      bombNewRound();
+    }
+    render(); window.scrollTo(0, 0);
+    sfx('tap');
+    mgTimer = setInterval(mgTick, MG.k === 'nade' ? 30 : 70);
+    if (MG.k === 'bomb') mgLater(function () { bombPlayback(); }, 500);
+  }
+  function mgAgain() {
+    if (!MG) return;
+    MG.state = 'intro'; MG.touts = [];
+    mgStart();
+  }
+  function mgTick() {
+    if (!MG || MG.state !== 'playing') return;
+    var now = Date.now();
+    if (MG.k === 'loot') tickLoot(now);
+    else if (MG.k === 'sniper') tickSniper(now);
+    else if (MG.k === 'nade') tickNade(now);
+  }
+  function updHud(now) {
+    if (!MG || MG.end == null) return;
+    var left = Math.max(0, MG.end - now);
+    var bar = document.getElementById('mgbar'); if (bar) bar.style.width = Math.max(0, left / 15000 * 100) + '%';
+    var c = document.getElementById('mgtimer'); if (c) c.textContent = Math.ceil(left / 1000) + 's';
+    if (left <= 5000 && left > 0) { var sec = Math.ceil(left / 1000); if (MG.lastSec !== sec) { MG.lastSec = sec; sfx('tick'); } }
+  }
+
+  // ---------------- ① 舔空投
+  function tickLoot(now) {
+    if (now > MG.end) { finishGame(); return; }
+    for (var i = 0; i < 9; i++) {
+      var s = MG.slots[i];
+      if (s && now > s.until) {
+        MG.slots[i] = null;
+        var e = document.querySelector('.loot[data-arg="' + i + '"]');
+        if (e) e.classList.remove('up', 'bomb');
       }
     }
+    if (Math.random() < MG.rate) {
+      var free = [];
+      for (var j = 0; j < 9; j++) if (!MG.slots[j]) free.push(j);
+      if (free.length) {
+        var idx = pick(free), bomb = Math.random() < MG.bombP;
+        MG.slots[idx] = { until: now + MG.life[0] + Math.random() * (MG.life[1] - MG.life[0]), bomb: bomb };
+        var el = document.querySelector('.loot[data-arg="' + idx + '"]');
+        if (el) {
+          el.classList.add('up'); el.classList.toggle('bomb', bomb);
+          if (el.firstChild) el.firstChild.textContent = bomb ? '💣' : pick(['📦', '🎁', '🎒', '🍗', '💊', '🧃']);
+          sfx('up');
+        }
+      }
+    }
+    updHud(now);
   }
   function lootTap(idx) {
-    if (!RG || RG.state !== 'playing') return;
-    if (RG.slots[idx] === null) { sfx('miss'); return; }
-    clearTimeout(RG.slots[idx]);
-    RG.slots[idx] = null;
+    if (!MG || MG.k !== 'loot' || MG.state !== 'playing') return;
+    var s = MG.slots[idx];
+    if (!s) { sfx('miss'); return; }
+    MG.slots[idx] = null;
     var el = document.querySelector('.loot[data-arg="' + idx + '"]');
-    if (el) { el.classList.remove('up'); el.classList.add('hit'); setTimeout(function () { if (el) el.classList.remove('hit'); }, 240); }
-    RG.got++;
-    sfx('loot', RG.got); buzz();
-    var chip = document.querySelector('.bhud b.y');
-    if (chip) chip.textContent = RG.got;
-    if (RG.got >= 5) finishLoot();
+    if (el) el.classList.remove('up', 'bomb');
+    if (s.bomb) {
+      MG.got = Math.max(0, MG.got - 1);
+      sfx('hurt'); shake();
+    } else {
+      MG.got++;
+      sfx('loot', MG.got); buzz();
+    }
+    var sc = document.getElementById('mgscore'); if (sc) sc.textContent = MG.got;
+    if (MG.got >= MG.need) { MG.state = 'ending'; mgLater(function () { MG.state = 'playing'; finishGame(); }, 260); }
   }
-  function finishLoot() {
-    clearInterval(lootTimer); musStop();
-    if (!RG || RG.state !== 'playing') return;
-    RG.state = 'done'; RG.won = RG.got >= 5;
-    if (RG.won) {
-      if (G && G.supply) {
-        var s = G.supply, u = BY_ID[s.unitId], p = prog(u);
+
+  // ---------------- ② 狙击靶场
+  function tickSniper(now) {
+    if (now > MG.end) { finishGame(); return; }
+    for (var i = 0; i < 9; i++) {
+      var s = MG.slots[i];
+      if (s && now > s.until) {
+        MG.slots[i] = null;
+        var e = document.querySelector('.cell[data-arg="' + i + '"]');
+        if (e) { e.classList.remove('up', 'ally'); if (e.firstChild) e.firstChild.textContent = ''; }
+        if (!s.ally) { /* 漏掉就漏掉，不罚 */ }
+      }
+    }
+    if (Math.random() < MG.rate) {
+      var free = [];
+      for (var j = 0; j < 9; j++) if (!MG.slots[j]) free.push(j);
+      if (free.length) {
+        var idx = pick(free), ally = Math.random() < MG.allyP;
+        MG.slots[idx] = { until: now + MG.life[0] + Math.random() * (MG.life[1] - MG.life[0]), ally: ally };
+        var el = document.querySelector('.cell[data-arg="' + idx + '"]');
+        if (el) {
+          el.classList.add('up'); el.classList.toggle('ally', ally);
+          if (el.firstChild) el.firstChild.textContent = ally ? '🔵' : '🎯';
+          sfx('up');
+        }
+      }
+    }
+    updHud(now);
+  }
+  function sniperHit(idx) {
+    if (!MG || MG.k !== 'sniper' || MG.state !== 'playing') return;
+    var s = MG.slots[idx];
+    if (!s) { sfx('miss'); return; }
+    MG.slots[idx] = null;
+    var el = document.querySelector('.cell[data-arg="' + idx + '"]');
+    if (el) { el.classList.remove('up', 'ally'); if (el.firstChild) el.firstChild.textContent = ''; }
+    if (s.ally) {
+      MG.friendly++; sfx('hurt'); shake(); fxKill('误伤队友！', '−2', true);
+    } else {
+      MG.kills++; sfx('kill'); fxKill('击杀！', '+1');
+    }
+    var kk = document.getElementById('sgk'); if (kk) kk.textContent = MG.kills;
+    var ka = document.getElementById('sga'); if (ka) ka.textContent = MG.friendly;
+    if (MG.kills >= MG.need) { MG.state = 'ending'; mgLater(function () { MG.state = 'playing'; finishGame(); }, 260); }
+  }
+
+  // ---------------- ③ 手雷投掷
+  function nadeZone() {
+    var w = MG.width;
+    var lo = Math.round(8 + Math.random() * (84 - w));
+    MG.zoneLo = lo; MG.zoneHi = lo + w;
+    MG.phase = Math.random();
+    MG.t0 = Date.now();
+  }
+  function tickNade(now) {
+    if (MG.wait) return;
+    var ph = ((now - MG.t0) / MG.period + MG.phase) % 1;
+    if (ph < 0) ph += 1;
+    var pos = ph < 0.5 ? ph * 200 : (1 - ph) * 200;
+    MG.npos = pos;
+    var el = document.getElementById('npointer'); if (el) el.style.left = pos.toFixed(1) + '%';
+  }
+  function nadeTap() {
+    if (!MG || MG.k !== 'nade' || MG.state !== 'playing' || MG.wait) return;
+    MG.wait = true;
+    var pos = MG.npos || 0, lo = MG.zoneLo, hi = MG.zoneHi, res = 'miss';
+    if (pos >= lo && pos <= hi) {
+      MG.hits++; res = 'hit';
+      if (Math.abs(pos - (lo + hi) / 2) <= (hi - lo) * 0.22) { res = 'perfect'; MG.perfect++; }
+    }
+    MG.thrown++;
+    MG.msg = res === 'perfect' ? '✨ 完美命中！' : res === 'hit' ? '💥 命中！' : '❌ 偏了';
+    MG.msgCls = res === 'miss' ? 'bad' : 'good';
+    sfx(res === 'miss' ? 'miss' : 'loot', MG.hits + 1);
+    render();
+    mgLater(function () {
+      if (!MG || MG.k !== 'nade' || MG.state !== 'playing') return;
+      if (MG.thrown >= 5) { finishGame(); return; }
+      MG.msg = ''; MG.msgCls = ''; MG.wait = false; nadeZone(); render();
+    }, 800);
+  }
+
+  // ---------------- ④ 拆弹密码
+  function bombNewRound() {
+    var L = MG.lens[Math.min(MG.roundIdx, MG.lens.length - 1)];
+    MG.seq = []; MG.input = [];
+    for (var i = 0; i < L; i++) MG.seq.push(Math.floor(Math.random() * 4));
+    MG.bmsg = '👀 看好了…';
+    MG.accept = false;
+  }
+  function bombPlayback() {
+    if (!MG || MG.k !== 'bomb' || MG.state !== 'playing') return;
+    var seq = MG.seq, step = MG.flash + MG.gap;
+    for (var i = 0; i < seq.length; i++) {
+      (function (c, at) {
+        mgLater(function () {
+          if (!MG || MG.state !== 'playing') return;
+          var el = document.querySelector('.pad[data-arg="' + c + '"]');
+          if (el) el.classList.add('lit');
+          sfx('tone', c);
+        }, 300 + at * step);
+        mgLater(function () {
+          if (!MG || MG.state !== 'playing') return;
+          var el = document.querySelector('.pad[data-arg="' + c + '"]');
+          if (el) el.classList.remove('lit');
+        }, 300 + at * step + MG.flash);
+      })(seq[i], i);
+    }
+    mgLater(function () {
+      if (!MG || MG.k !== 'bomb' || MG.state !== 'playing') return;
+      MG.accept = true; MG.bmsg = '👉 轮到你了！';
+      var st = document.getElementById('bstatus'); if (st) st.textContent = MG.bmsg;
+    }, 300 + seq.length * step);
+  }
+  function bombTap(i) {
+    if (!MG || MG.k !== 'bomb' || MG.state !== 'playing' || !MG.accept) return;
+    var el = document.querySelector('.pad[data-arg="' + i + '"]');
+    if (el) { el.classList.add('lit'); mgLater(function () { var e2 = document.querySelector('.pad[data-arg="' + i + '"]'); if (e2) e2.classList.remove('lit'); }, 170); }
+    sfx('tone', i);
+    MG.input.push(i);
+    var k = MG.input.length;
+    if (MG.seq[k - 1] !== i) {
+      MG.accept = false; MG.bmsg = '❌ 顺序错了！';
+      var st = document.getElementById('bstatus'); if (st) st.textContent = MG.bmsg;
+      mgLater(function () { if (MG && MG.k === 'bomb' && MG.state === 'playing') finishGame(false); }, 600);
+      return;
+    }
+    if (k === MG.seq.length) {
+      MG.accept = false; MG.doneRounds++;
+      mgLater(function () {
+        if (!MG || MG.k !== 'bomb' || MG.state !== 'playing') return;
+        if (MG.doneRounds >= 3) { finishGame(true); return; }
+        MG.roundIdx = MG.doneRounds; bombNewRound(); render(); bombPlayback();
+      }, 700);
+    }
+  }
+
+  // ---------------- 结算（发奖励）
+  function finishGame(okFlag) {
+    mgStopTimer();
+    if (!MG || MG.state === 'done') return;
+    MG.state = 'done';
+    var k = MG.k, dif = MG.dif, mul = (DIFFS[dif - 1] || DIFFS[1]).mul;
+    var score = 0, need = MG.need || 3, won = false;
+    if (k === 'loot') { score = MG.got; won = score >= need; }
+    else if (k === 'sniper') { score = MG.kills; won = score >= need; }
+    else if (k === 'nade') { score = MG.hits; won = score >= need; }
+    else { score = MG.doneRounds; won = !!okFlag; }
+    MG.score = score; MG.need = need; MG.won = won;
+    var gain = 0;
+    if (MG.box) {
+      if (won) {
+        var s = MG.supply, u = BY_ID[s.unitId], p = prog(u);
         p.rewarded = true;
-        RG.gain = 40 + RG.got * 6;
-        S.coins += RG.gain;
+        gain = 40 + score * 6;
         if (s.coupon && !p.couponPaid) {
           p.couponPaid = true;
           var t = { code: String(100000 + Math.floor(Math.random() * 900000)), t: Date.now(), unitNo: s.unitNo, unitName: s.unitName, amt: REWARD_AMT, status: 'pending' };
-          S.tickets.unshift(t);
-          RG.ticket = t;
+          S.tickets.unshift(t); MG.ticket = t;
         }
         S.supplies = supplies().filter(function (x) { return x.id !== s.id; });
-        G.opened = s; G.supply = null;
-        G.newBadges = checkBadges();
-        save();
-      } else if (G && G.free) {
-        RG.gain = 10; S.coins += 10; save();
+        MG.opened = s; MG.supply = null;
+        S.coins += gain;
       }
+    } else {
+      S.games = S.games || {}; S.games[k] = S.games[k] || {};
+      if (score > (S.games[k][dif] || 0)) { S.games[k][dif] = score; MG.newBest = true; }
+      if (won) {
+        if (k === 'loot') gain = 10 + score * 3;
+        else if (k === 'sniper') gain = Math.max(0, 12 + score * 4 - (MG.friendly || 0) * 3);
+        else if (k === 'nade') gain = score * 8 + (MG.perfect || 0) * 6;
+        else gain = 20 + score * 25;
+        gain = Math.round(gain * mul);
+      } else if (k !== 'bomb') {
+        gain = Math.round(Math.max(0, score) * 1.5 * mul);
+      }
+      S.coins += gain;
     }
+    MG.gain = gain;
+    MG.badges = checkBadges();
+    if (MG.badges && MG.badges.length) { S.coins += MG.badges.length * 20; MG.gain += MG.badges.length * 20; }
+    save();
     render(); window.scrollTo(0, 0);
-    if (RG.won) { sfx('win'); confetti(50); } else sfx('no');
-  }
-  function closeAirdrop() {
-    clearInterval(lootTimer); musStop();
-    var g = G; RG = null;
-    if (g && g.from === 'drops') { nav('drops', { noHist: true }); return; }
-    var u = g && g.unit ? g.unit : null;
-    if (!u && g && g.opened) u = BY_ID[g.opened.unitId];
-    if (u) { V = { name: 'unit', u: u.id, m: u.map.id, tab: V.tab }; render(); window.scrollTo(0, 0); }
-    else nav('drops');
+    if (won) { sfx('win'); confetti(50); } else sfx('no');
   }
 
   // ------------------------------------------------------------------ 军备库
@@ -1852,10 +2129,16 @@
     startBoss: function () { startBoss(); },
     startWrong: function () { startWrong(); },
     openAirdrop: function (a) { openAirdrop(a); },
-    openSupply: function (a) { openAirdrop(a); },
-    playLoot: function () { playLoot(); },
+    openSupply: function (a) { openSupply(a); },
+    openGame: function (a) { openGame(a, null); },
+    mgStart: function () { mgStart(); },
+    mgAgain: function () { mgAgain(); },
+    mgExit: function () { mgExit(); },
+    setGdif: function (a) { setGdif(a); },
     loot: function (a) { lootTap(parseInt(a, 10)); },
-    closeAirdrop: function () { closeAirdrop(); },
+    sniperHit: function (a) { sniperHit(parseInt(a, 10)); },
+    nadeTap: function () { nadeTap(); },
+    bombTap: function (a) { bombTap(parseInt(a, 10)); },
     goPiggy: function () { nav('piggy'); },
     openWrong: function () { nav('wrong'); },
     openBadges: function () { nav('badges'); },
@@ -1923,5 +2206,5 @@
     }
   });
   // 调试用
-  window.__pw = { S: function () { return S; }, V: function () { return V; }, G: function () { return G; }, RG: function () { return RG; }, ACT: ACT };
+  window.__pw = { S: function () { return S; }, V: function () { return V; }, G: function () { return G; }, MG: function () { return MG; }, ACT: ACT };
 })();

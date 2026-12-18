@@ -568,3 +568,52 @@ body.shake #app { animation: shake .32s; }
   border-radius: 9px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 900;
   display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 2px #0c1008;
 }
+
+/* ---- 游戏中心：小游戏卡片 ---- */
+.ggrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gcard { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 3px; }
+.gcard:active { background: var(--card2); }
+.gcard .gi { font-size: 30px; line-height: 1.1; }
+.gcard .gt { font-size: 15.5px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.gcard .gt .tag { font-size: 10px; font-weight: 800; color: var(--y); border: 1px solid rgba(255, 194, 26, .45); border-radius: 5px; padding: 1px 5px; }
+.gcard .gs { font-size: 11.5px; color: var(--mut); line-height: 1.4; min-height: 32px; }
+.gcard .gb { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; font-size: 11.5px; color: var(--mut); }
+.gcard .gb .chip { font-size: 11.5px; padding: 2px 9px; }
+
+/* ---- 狙击靶场 ---- */
+.arena { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 12px; }
+.cell {
+  aspect-ratio: 1 / 1; border-radius: 15px; background: #0f150c; border: 1px dashed #2b3a20;
+  display: grid; place-items: center; font-size: 36px; position: relative; overflow: hidden; padding: 0;
+}
+.cell .tgt { opacity: 0; transform: scale(.6); transition: opacity .07s, transform .1s cubic-bezier(.2, 1.6, .5, 1); line-height: 1; }
+.cell.up { border-style: solid; border-color: #4a5f2c; background: radial-gradient(circle at 50% 50%, #22301a, #0f150c 70%); }
+.cell.up .tgt { opacity: 1; transform: scale(1); }
+.cell.ally.up { border-color: #4d7fb0; background: radial-gradient(circle at 50% 50%, #1d2a3a, #0f150c 70%); }
+.cell:active { transform: scale(.97); }
+
+/* ---- 手雷投掷 ---- */
+.nadebar { position: relative; height: 38px; border-radius: 10px; background: #0b1007; border: 1px solid #243019; margin-top: 10px; overflow: hidden; }
+.nzone { position: absolute; top: 0; bottom: 0; background: linear-gradient(180deg, rgba(255, 194, 26, .55), rgba(255, 194, 26, .25)); border-left: 2px solid var(--y); border-right: 2px solid var(--y); }
+.npointer { position: absolute; top: -2px; bottom: -2px; width: 5px; margin-left: -2.5px; background: #fff; box-shadow: 0 0 10px #fff, 0 0 3px #fff; border-radius: 2px; }
+.nticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim); margin-top: 4px; }
+.nmsg { font-size: 16.5px; font-weight: 900; min-height: 24px; color: #cddabc; text-align: center; }
+.nmsg.good { color: var(--grn); }
+.nmsg.bad { color: var(--red); }
+
+/* ---- 拆弹密码 ---- */
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.pad { aspect-ratio: 1.6 / 1; border-radius: 16px; border: 2px solid #2a3620; opacity: .38; transition: opacity .08s, transform .08s, box-shadow .08s; padding: 0; }
+.pad.p0 { background: #ff5d4d; }
+.pad.p1 { background: #5aa9e6; }
+.pad.p2 { background: #8dc63f; }
+.pad.p3 { background: #ffc21a; }
+.pad.lit { opacity: 1; transform: scale(1.03); box-shadow: 0 0 26px currentColor, 0 0 0 3px rgba(255, 255, 255, .9) inset; }
+.pad.p0.lit { box-shadow: 0 0 30px #ff5d4d, 0 0 0 3px rgba(255, 255, 255, .9) inset; }
+.pad.p1.lit { box-shadow: 0 0 30px #5aa9e6, 0 0 0 3px rgba(255, 255, 255, .9) inset; }
+.pad.p2.lit { box-shadow: 0 0 30px #8dc63f, 0 0 0 3px rgba(255, 255, 255, .9) inset; }
+.pad.p3.lit { box-shadow: 0 0 30px #ffc21a, 0 0 0 3px rgba(255, 255, 255, .9) inset; }
+.pad:active { opacity: .85; }
+
+/* 空投小游戏里的假箱子 */
+.loot.bomb.up { border-color: rgba(255, 77, 61, .75); background: radial-gradient(circle at 50% 50%, #3a1712, #0f150c 72%); }
