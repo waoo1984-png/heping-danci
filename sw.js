@@ -1,5 +1,5 @@
 /* 和平单词 · 离线缓存 */
-var CACHE = 'peaceword-v3';
+var CACHE = 'peaceword-v4';
 var FILES = ['./', './index.html', './style.css', './app.js', './data.js', './manifest.webmanifest',
   './icons/icon-180.png', './icons/icon-192.png',
   './img/dad.jpg', './img/mama.jpg', './img/yeye.jpg', './img/nainai.jpg', './img/laolao.jpg', './img/laoye.jpg', './img/jiani.jpg', './img/gege.jpg'];
