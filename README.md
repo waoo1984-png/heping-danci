@@ -28,12 +28,21 @@
 - 段位：热血青铜 → 不屈白银 → 英勇黄金 → 坚韧铂金 → 不朽钻石 → 荣耀皇冠 → 超级王牌 → 无敌战神（8 大段 × 5 小段，每小段 60 分）
 - 其他：每日签到 / 连续打卡、G 币、9 个成就徽章、7 位家人「队友」轮流鼓励（可改名换照片）、存钱罐 + 小目标、家长模式（默认密码 **8888**）、本周学习报告、按地图掌握度
 - 数据全部在本机（localStorage），不联网不上传
+- **在线地址（GitHub Pages，直达不用域名）：https://waoo1984-png.github.io/heping-danci/** · 仓库：https://github.com/waoo1984-png/heping-danci
 
 ---
 
 ## 怎么打开
 
-### 本机已经在跑
+### 线上（直接用这个）
+
+**https://waoo1984-png.github.io/heping-danci/**
+
+- 手机浏览器打开 → 分享 → **添加到主屏幕** → 名字「和平单词」，图标是三级头 + 准星；和蛋仔单词一样是 GitHub Pages，不用域名、国内直连
+- 改动后重新发布：`python deploy_gh_pages.py`（自动拷贝 `web/` → 提交推送 main → 等 Pages 构建 → 校验线上 200）
+- 仓库：https://github.com/waoo1984-png/heping-danci （`main` 分支根目录就是 `web/` 的内容）
+
+### 本机（开发用，也开着）
 
 ```
 cd C:\Users\waoo1\Projects\peaceword\web
@@ -60,7 +69,9 @@ C:\Users\waoo1\Projects\peaceword\
 │   ├─ manifest.webmanifest / sw.js / icons\ / img\
 ├─ dist\
 │   ├─ PeaceWord-Web.zip     ← 网页版打包
+│   ├─ gh-pages\              ← 发布到 GitHub 的 staging 目录（带 .git）
 │   └─ shots\*.png           ← 390×844 手机尺寸实测截图
+├─ deploy_gh_pages.py       ← 一键发布 GitHub Pages（建仓库 / 推送 / 开 Pages / 验证线上）
 ├─ build_data.py            ← 词库构建（墨墨 FCE 核心词 + Word Atlas + 人工校对）
 ├─ fetch_ipa.py / retry_ipa.py  ← 给 Word Atlas 没收的词补音标（dictionaryapi.dev，带缓存）
 ├─ gen_icons.py             ← 自绘图标（三级头 + 准星 + 警示条）
@@ -76,7 +87,7 @@ C:\Users\waoo1\Projects\peaceword\
 |---|---|---|
 | 墨墨「FCE 核心词 巧记速练」导出（GitHub busiyiworld/maimemo-export） | 词表 + 中文释义 | 3885 行 → 去重 3864 词（保留 march/March、polish/Polish、turkey/Turkey 这类大小写不同的词） |
 | Word Atlas（designfuchen/word-atlas，**CC BY 4.0**，开源雅思词库） | 英式音标、释义精简、例句中英、常用搭配、近义词、用法提示、CEFR | 命中 2557 词 |
-| dictionaryapi.dev | 给没命中的单词补音标 | 见下方实测数字 |
+| dictionaryapi.dev | 给没命中的单词补音标（第一轮 242 + 重试 311 + 再重试 44） | 597 个单词（剩 300 个单词 + 410 个短语没有音标） |
 | 人工校对 | 原词表里 150 条没释义的短语/地名，+ 90 多条释义跑偏或残缺的词（按 FCE 语境重写） | 见 `build_data.py` 的 `MANUAL_ZH` |
 
 - 有 Word Atlas 例句的 2557 词：学习卡带 1 条日常例句（英+中）、3 个搭配、近义、💡提示
