@@ -50,7 +50,7 @@
       name: '珈恒', rp: 0, coins: 0,
       prog: {}, wrong: {}, days: {}, badges: {}, flags: {},
       tickets: [], goal: null, reads: {}, team: {},
-      rate: 1, sfx: true, music: true, pin: '8888', best: {}, supplies: [], gdif: 2, games: {}
+      rate: 1, sfx: true, music: true, pin: '8888', best: {}, supplies: [], gdif: 2, games: {}, cur: ''
     };
   }
   var S;
@@ -66,6 +66,8 @@
     return defaults();
   }
   S = load();
+  // THINK 进度：默认「正在学」= THINK 3 Unit 1（可在单元页的「📍 设为在学」改）
+  if (!S.cur || !BY_ID[S.cur]) S.cur = BY_ID['t3u1'] ? 't3u1' : UNITS[0].id;
   // 老存档兼容：已吃鸡但还没开的战区 → 补一个空投箱
   (function migrateSupplies() {
     S.supplies = S.supplies || [];
@@ -88,7 +90,19 @@
   function passedCount() { var n = 0; UNITS.forEach(function (u) { if (S.prog[u.id] && S.prog[u.id].pass) n++; }); return n; }
   function learnedTotal() { var n = 0; UNITS.forEach(function (u) { var p = S.prog[u.id]; if (p) n += Math.min(p.learned || 0, u.words.length); }); return n; }
   function totalStars() { var n = 0; UNITS.forEach(function (u) { var p = S.prog[u.id]; if (p) n += p.stars || 0; }); return n; }
-  function nextUnit() { for (var i = 0; i < UNITS.length; i++) { var p = S.prog[UNITS[i].id]; if (!p || !p.pass) return UNITS[i]; } return null; }
+  function UL(m) { return (m && m.ulab) || '战区'; }
+  function curUnit() { return BY_ID[S.cur] || null; }
+  // 从「正在学」的单元开始往后找第一个没吃鸡的；到结尾再从头找
+  function nextUnit() {
+    var ci = 0;
+    for (var i = 0; i < UNITS.length; i++) if (UNITS[i].id === S.cur) { ci = i; break; }
+    for (var k = 0; k < UNITS.length; k++) {
+      var u = UNITS[(ci + k) % UNITS.length];
+      var p = S.prog[u.id];
+      if (!p || !p.pass) return u;
+    }
+    return null;
+  }
   function nextAfter(u) { var i = UNITS.indexOf(u); return i >= 0 && i + 1 < UNITS.length ? UNITS[i + 1] : null; }
   function accuracy() {
     var t = 0, c = 0;
@@ -658,7 +672,7 @@
       '<div class="pc-top">' +
         '<div class="pavatar-wrap"><img class="pavatar" src="img/gege.jpg" alt=""><span class="flag">' + rk.e + '</span></div>' +
         '<div class="grow">' +
-          '<div class="pname">' + esc(S.name || '珈恒') + '<span class="ptag">FCE 特种兵</span></div>' +
+          '<div class="pname">' + esc(S.name || '珈恒') + '<span class="ptag">THINK 特种兵</span></div>' +
           '<div class="prank"><span class="rbadge" style="--rk:' + rk.c + ';color:' + rk.c + '">' + rk.e + ' ' + esc(rankLabel(rk)) + '</span>' +
             '<span class="rpnum">' + (rk.ti < 7 ? S.rp + ' / ' + rk.nextAt + ' 分' : '战神封顶') + '</span></div>' +
           '<div class="rbar bar xp"><i style="width:' + rk.pct + '%"></i></div>' +
@@ -672,7 +686,7 @@
   function viewHome() {
     var pc = passedCount(), next = nextUnit(), nb = Object.keys(S.badges).length, wc = wrongCount(), pend = pendingTickets().length;
     var h = '';
-    h += '<div class="topbar"><div class="brand"><div class="mark">PK</div><div class="grow"><h1>和平单词</h1><div class="sub">FCE 核心词 · ' + PW.total + ' 词 · 吃鸡学英语</div></div></div>' +
+    h += '<div class="topbar"><div class="brand"><div class="mark">PK</div><div class="grow"><h1>和平单词</h1><div class="sub">THINK 1-3 单元 + FCE 词库 · ' + PW.total + ' 词</div></div></div>' +
       '<button class="iconbtn" data-act="go" data-arg="settings" aria-label="设置">⚙️</button></div>';
     h += playerCardHtml();
 
@@ -681,13 +695,13 @@
       h += '<div class="sec-title">继续战斗<span class="grow"></span><span class="act" data-act="goMap" data-arg="' + next.map.id + '">' + esc(next.map.name) + ' ›</span></div>';
       h += '<div class="warcard">' +
         '<div class="wtop"><div class="wmap-ic">' + next.map.icon + '</div><div class="grow">' +
-          '<div class="wlabel">' + esc(next.map.name) + ' · 第 ' + next.no + ' 战区</div>' +
+          '<div class="wlabel">' + esc(next.map.name) + ' · 第 ' + next.no + ' ' + UL(next.map) + (next.id === S.cur ? ' · 📍 正在学' : '') + '</div>' +
           '<div class="wname">' + esc(next.name) + '<small>' + esc(next.map.en) + '</small></div>' +
         '</div></div>' +
         '<div class="wmeta"><span class="chip">' + next.words.length + ' 词</span><span class="chip">已学 ' + p.learned + '/' + next.words.length + '</span><span class="chip">今日 ' + todayWords() + ' 词</span>' +
           (p.best ? '<span class="chip o">最好 ' + p.best + '/10</span>' : '') + (supplyOf(next.id) ? '<span class="chip y">📦 空投箱' + (supplyOf(next.id).coupon ? '·含5元券' : '') + '</span>' : '') + '</div>' +
         '<div class="bar mt12"><i style="width:' + pct + '%"></i></div>' +
-        '<button class="btn big" data-act="openUnit" data-arg="' + next.id + '">进入战区 ▶</button>' +
+        '<button class="btn big" data-act="openUnit" data-arg="' + next.id + '">进入' + UL(next.map) + ' ▶</button>' +
       '</div>';
     } else {
       h += '<div class="warcard"><div class="wtop"><div class="wmap-ic">🏆</div><div class="grow"><div class="wlabel">全部战区</div><div class="wname">全图吃鸡！<small>' + UNITS.length + ' / ' + UNITS.length + '</small></div></div></div>' +
@@ -719,12 +733,19 @@
         '<div class="kv mt12">' + kbox(totalStars(), '总星数') + kbox(accuracy() + '%', '答题正确率') + kbox(nb + '/' + BADGES.length, '成就') + '</div>' +
       '</div>';
 
-    h += '<div class="sec-title">地图<span class="grow"></span><span class="act" data-act="go" data-arg="maps">全部 ›</span></div><div class="duo">';
+    h += '<div class="sec-title">THINK 教材单元<span class="grow"></span><span class="act" data-act="go" data-arg="maps">全部地图 ›</span></div><div class="duo">';
     MAPS.forEach(function (m) {
-      var pass = 0; m.units.forEach(function (u) { if (S.prog[u.id] && S.prog[u.id].pass) pass++; });
-      h += '<div class="mini" data-act="goMap" data-arg="' + m.id + '"><div class="ic">' + m.icon + '</div><div class="grow"><div class="tt">' + esc(m.name) + '</div><div class="ss">' + pass + '/' + m.units.length + ' 战区 · ' + esc(m.en) + '</div></div></div>';
+      if (m.group !== 'think') return;
+      var pass = 0, isCur = false;
+      m.units.forEach(function (u) { if (S.prog[u.id] && S.prog[u.id].pass) pass++; if (u.id === S.cur) isCur = true; });
+      h += '<div class="mini" data-act="goMap" data-arg="' + m.id + '"><div class="ic">' + m.icon + '</div><div class="grow"><div class="tt">' + esc(m.name) + (isCur ? ' 📍' : '') + '</div><div class="ss">' + pass + '/' + m.units.length + ' 单元 · ' + esc(m.en) + '</div></div></div>';
     });
     h += '</div>';
+    var fceMaps = MAPS.filter(function (m) { return m.group !== 'think'; });
+    if (fceMaps.length) {
+      var fpass = 0, funits = 0; fceMaps.forEach(function (m) { m.units.forEach(function (u) { funits++; if (S.prog[u.id] && S.prog[u.id].pass) fpass++; }); });
+      h += '<div class="mini mt12" data-act="go" data-arg="maps"><div class="ic">🎒</div><div class="grow"><div class="tt">FCE 扩展词库 · ' + fmtNum(PW.fceTotal || 0) + ' 词</div><div class="ss">' + esc(fceMaps[0].name) + ' 等 ' + fceMaps.length + ' 张图 · 吃鸡 ' + fpass + '/' + funits + ' 战区</div></div><div class="ar">›</div></div>';
+    }
 
     h += '<div class="center tiny muted mt16">学单词 → 团队竞技 → 经典排位 → 舔空投 → 零花钱 🍗</div>';
     return h;
@@ -738,7 +759,7 @@
     return '<div class="ucard' + (p.pass ? ' done' : '') + '" data-act="openUnit" data-arg="' + u.id + '">' +
       '<div class="uno">' + u.no + '</div>' +
       '<div class="grow">' +
-        '<div class="utt">' + esc(u.name) + (p.pass ? '<span class="chip g">吃鸡</span>' : '') + (supplyOf(u.id) ? '<span class="chip y">📦 待开箱</span>' : '') + '</div>' +
+        '<div class="utt">' + esc(u.name) + (u.id === S.cur ? '<span class="chip y">📍 在学</span>' : '') + (p.pass ? '<span class="chip g">吃鸡</span>' : '') + (supplyOf(u.id) ? '<span class="chip y">📦 待开箱</span>' : '') + '</div>' +
         '<div class="usub">' + n + ' 词 · 已学 ' + p.learned + '/' + n + '</div>' +
         '<div class="ubar"><div class="bar thin"><i style="width:' + pct + '%"></i></div></div>' +
       '</div>' +
@@ -749,9 +770,17 @@
 
   function viewMaps() {
     var pc = passedCount(), lt = learnedTotal();
-    var h = '<div class="topbar"><div class="brand"><div class="mark" style="font-size:14px">MAP</div><div class="grow"><h1>地图</h1><div class="sub">6 张地图 · ' + UNITS.length + ' 个战区 · ' + PW.total + ' 个 FCE 单词</div></div></div></div>';
-    h += '<div class="card"><div class="between"><div><div class="b" style="font-size:15px">总进度</div><div class="small muted mt8">吃鸡 ' + pc + ' / ' + UNITS.length + ' 战区 · 已学 ' + fmtNum(lt) + ' / ' + PW.total + ' 词</div></div><div class="chip y">' + Math.round(lt / TOTAL * 100) + '%</div></div><div class="bar mt12"><i style="width:' + Math.round(lt / TOTAL * 100) + '%"></i></div></div>';
-    MAPS.forEach(function (m) { h += mapCard(m); });
+    var tmaps = MAPS.filter(function (m) { return m.group === 'think'; });
+    var fmaps = MAPS.filter(function (m) { return m.group !== 'think'; });
+    var tunits = 0; tmaps.forEach(function (m) { tunits += m.units.length; });
+    var h = '<div class="topbar"><div class="brand"><div class="mark" style="font-size:14px">MAP</div><div class="grow"><h1>地图</h1><div class="sub">THINK 1–3 · ' + tunits + ' 个教材单元' + (fmaps.length ? ' · + FCE 扩展词库' : '') + ' · ' + fmtNum(PW.total) + ' 词</div></div></div></div>';
+    h += '<div class="card"><div class="between"><div><div class="b" style="font-size:15px">总进度</div><div class="small muted mt8">吃鸡 ' + pc + ' / ' + UNITS.length + ' 个单元 · 已学 ' + fmtNum(lt) + ' / ' + fmtNum(PW.total) + ' 词</div></div><div class="chip y">' + Math.round(lt / TOTAL * 100) + '%</div></div><div class="bar mt12"><i style="width:' + Math.round(lt / TOTAL * 100) + '%"></i></div></div>';
+    h += '<div class="sec-title">📚 THINK 教材单元（第 1 版）<span class="grow"></span><span class="act">按课本 12 单元分</span></div>';
+    tmaps.forEach(function (m) { h += mapCard(m); });
+    if (fmaps.length) {
+      h += '<div class="sec-title">🎒 FCE 扩展词库<span class="grow"></span><span class="act">' + fmtNum(PW.fceTotal || 0) + ' 词</span></div>';
+      fmaps.forEach(function (m) { h += mapCard(m); });
+    }
     return h;
   }
   function mapCard(m) {
@@ -762,8 +791,8 @@
       (pass === total ? '<div class="done-flag">全图吃鸡</div>' : '') +
       '<div class="micon">' + m.icon + '</div>' +
       '<div class="grow"><div class="mname">' + esc(m.name) + '<small>' + esc(m.en) + '</small></div>' +
-      '<div class="mdesc">' + esc(m.desc) + ' · 第 ' + m.units[0].no + '~' + m.units[total - 1].no + ' 战区</div>' +
-      '<div class="mbar"><div class="bar thin"><i style="width:' + pct + '%"></i></div><span class="mnum">' + pass + '/' + total + ' 战区</span></div>' +
+      '<div class="mdesc">' + esc(m.desc) + ' · ' + (m.group === 'think' ? 'Unit ' + m.units[0].no + '–' + m.units[total - 1].no : '第 ' + m.units[0].no + '~' + m.units[total - 1].no + ' 战区') + '</div>' +
+      '<div class="mbar"><div class="bar thin"><i style="width:' + pct + '%"></i></div><span class="mnum">' + pass + '/' + total + ' ' + UL(m) + '</span></div>' +
       '</div></div>';
   }
   function viewMap(mid) {
@@ -772,8 +801,8 @@
     if (!m) return viewMaps();
     var pass = 0, learned = 0, words = 0;
     m.units.forEach(function (u) { var p = prog(u); if (p.pass) pass++; learned += Math.min(p.learned, u.words.length); words += u.words.length; });
-    var h = '<div class="topbar"><div class="back" data-act="go" data-arg="maps">←</div><div class="grow"><h1 style="margin:0;font-size:20px;font-weight:900;letter-spacing:1.2px">' + m.icon + ' ' + esc(m.name) + ' <span style="font-size:11px;color:var(--mut);letter-spacing:1px">' + esc(m.en) + '</span></h1><div class="small muted">' + esc(m.desc) + ' · 第 ' + m.units[0].no + '~' + m.units[m.units.length - 1].no + ' 战区</div></div><span class="chip y">' + pass + '/' + m.units.length + '</span></div>';
-    h += '<div class="card"><div class="between small b"><span>已学 ' + learned + ' / ' + words + ' 词</span><span class="muted">吃鸡 ' + pass + ' / ' + m.units.length + ' 战区</span></div><div class="bar mt8"><i style="width:' + Math.round(learned / words * 100) + '%"></i></div></div>';
+    var h = '<div class="topbar"><div class="back" data-act="go" data-arg="maps">←</div><div class="grow"><h1 style="margin:0;font-size:20px;font-weight:900;letter-spacing:1.2px">' + m.icon + ' ' + esc(m.name) + ' <span style="font-size:11px;color:var(--mut);letter-spacing:1px">' + esc(m.en) + '</span></h1><div class="small muted">' + esc(m.desc) + ' · ' + (m.group === 'think' ? 'Unit ' + m.units[0].no + '–' + m.units[m.units.length - 1].no : '第 ' + m.units[0].no + '~' + m.units[m.units.length - 1].no + ' 战区') + '</div></div><span class="chip y">' + pass + '/' + m.units.length + ' ' + UL(m) + '</span></div>';
+    h += '<div class="card"><div class="between small b"><span>已学 ' + learned + ' / ' + words + ' 词</span><span class="muted">吃鸡 ' + pass + ' / ' + m.units.length + ' ' + UL(m) + '</span></div><div class="bar mt8"><i style="width:' + Math.round(learned / words * 100) + '%"></i></div></div>';
     h += '<div class="mt12">' + m.units.map(unitCard).join('') + '</div>';
     return h;
   }
@@ -783,11 +812,11 @@
     var u = BY_ID[V.u] || UNITS[0], p = prog(u), m = u.map;
     var pct = Math.round(p.learned / u.words.length * 100);
     var locked = p.learned < Math.ceil(u.words.length * 0.5);
-    var h = '<div class="uhead"><div class="back" data-act="backToMap">←</div><div class="grow"><div class="uh-t">' + esc(m.name) + ' · ' + esc(u.name) + '</div><div class="uh-s">第 ' + u.no + ' 战区 · ' + u.words.length + ' 词 · ' + esc(m.en) + '</div></div>' +
-      (p.pass ? '<span class="chip g">吃鸡 ' + '★'.repeat(p.stars) + '</span>' : '<span class="chip">未通关</span>') + '</div>';
+    var h = '<div class="uhead"><div class="back" data-act="backToMap">←</div><div class="grow"><div class="uh-t">' + esc(m.name) + ' · ' + esc(u.name) + '</div><div class="uh-s">' + (m.group === 'think' ? 'Unit ' + u.no + ' · ' : '第 ' + u.no + ' ' + UL(m) + ' · ') + (u.zh ? esc(u.zh) + ' · ' : '') + u.words.length + ' 词 · ' + esc(m.en) + '</div></div>' +
+      (p.pass ? '<span class="chip g">吃鸡 ' + '★'.repeat(p.stars) + '</span>' : '') + (u.id === S.cur ? '<span class="chip y">📍 在学</span>' : '<button class="chip" data-act="setCur" data-arg="' + u.id + '" style="cursor:pointer;border:0">📍 设为在学</button>') + '</div>';
     h += mateCard(mateOf(u), 'say', null, 'margin-top:0');
 
-    h += '<div class="card mt12"><div class="between"><div><div class="b">战区进度</div><div class="small muted">已学 ' + p.learned + ' / ' + u.words.length + ' 词' + (p.best ? ' · 排位最好 ' + p.best + '/10' : '') + '</div></div><div class="chip y">' + pct + '%</div></div><div class="bar mt12"><i style="width:' + pct + '%"></i></div></div>';
+    h += '<div class="card mt12"><div class="between"><div><div class="b">' + UL(m) + '进度</div><div class="small muted">已学 ' + p.learned + ' / ' + u.words.length + ' 词' + (p.best ? ' · 排位最好 ' + p.best + '/10' : '') + '</div></div><div class="chip y">' + pct + '%</div></div><div class="bar mt12"><i style="width:' + pct + '%"></i></div></div>';
 
     h += '<div class="modecard mt12" data-act="startLearn"><div class="mi">🎯</div><div class="grow"><div class="mt">训练场 · 学单词<small>TRAINING</small></div><div class="ms">' + u.words.length + ' 张卡片 · 音标 / 例句 / 搭配 / 朗读</div></div><div class="go">▶</div></div>';
 
@@ -807,7 +836,7 @@
       h += '<div class="center small muted mt8">' + (p.coupon && !p.couponPaid ? '有空投箱在「📦 空投」页里没开' : '这个战区的空投箱已经开过了') + '</div>';
     }
 
-    h += '<div class="sec-title"><span class="grow">本战区单词</span><span class="act">点一下听读音</span></div>';
+    h += '<div class="sec-title"><span class="grow">本' + UL(m) + '单词</span><span class="act">点一下听读音</span></div>';
     h += '<div class="card wlist" style="padding:10px 10px 4px">' + u.words.map(function (w) {
       return '<div class="led" data-act="say" data-arg="' + esc(w.en) + '"><div class="grow">' +
         '<span class="we">' + esc(w.en) + '</span><span class="wi">' + esc(w.ipa || '') + '</span>' +
@@ -839,7 +868,7 @@
     var isLast = G.i === u.words.length - 1;
     var h = '<div class="learn-top"><div class="back" data-act="backUnit">←</div><div class="bar"><i style="width:' + Math.round((G.i + 1) / u.words.length * 100) + '%"></i></div><div class="chip">' + (G.i + 1) + ' / ' + u.words.length + '</div></div>';
     h += '<div class="lcard">';
-    h += '<span class="lcefr">' + (w.cefr ? esc(w.cefr) + ' · ' : '') + 'FCE</span>';
+    h += '<span class="lcefr">' + (w.cefr ? esc(w.cefr) + ' · ' : '') + (u.map.group === 'think' ? 'THINK ' + u.map.book : 'FCE') + '</span>';
     h += '<div class="len' + (w.en.length > 12 ? ' long' : '') + '"' + (w.en.length > 26 ? ' style="font-size:20px"' : w.en.length > 20 ? ' style="font-size:23px"' : w.en.length > 16 ? ' style="font-size:26px"' : '') + '>' + esc(w.en) + '</div>';
     h += '<div class="lipa">' + esc(w.ipa || '') + '</div>';
     h += '<div class="lzh">' + esc(w.zh) + '</div>';
@@ -1866,7 +1895,7 @@
       setrow('⚙️', '设置', '名字 / 语速 / 音效', 'goSettings') +
       setrow('👨‍👩‍👦', '家长模式', '确认零花钱 / 学习报告', 'goParent') +
       '</div>';
-    h += '<div class="center tiny muted mt16">和平单词 · FCE 核心词 ' + PW.total + ' · 全部数据只存在这台设备上</div>';
+    h += '<div class="center tiny muted mt16">和平单词 · THINK 1-3 + FCE · ' + PW.total + ' 词 · 全部数据只存在这台设备上</div>';
     return h;
   }
   function viewPiggy() {
@@ -1900,8 +1929,8 @@
     h += '<div class="card mt12"><div class="setrow"><div class="grow"><div class="t">音效</div><div class="s">枪声、命中、答对答错提示音</div></div><button class="btn sm ' + (S.sfx ? '' : 'ghost') + '" data-act="toggleSfx" style="flex:none">' + (S.sfx ? '开' : '关') + '</button></div>' +
       '<div class="setrow"><div class="grow"><div class="t">🎵 空投音乐</div><div class="s">舔空投时的背景音乐</div></div><button class="btn sm ' + (S.music === false ? 'ghost' : '') + '" data-act="toggleMusic" style="flex:none">' + (S.music === false ? '关' : '开') + '</button></div></div>';
     h += '<div class="card mt12"><button class="btn ghost" data-act="goParent">👨‍👩‍👦 家长模式</button><div class="mt12"></div><button class="btn ghost" data-act="go" data-arg="piggy">💰 我的存钱罐</button></div>';
-    h += '<div class="card mt12" style="text-align:center"><div class="b">🍗 和平单词 · FCE 核心词</div><div class="small muted mt8">' + fmtNum(PW.total) + ' 个单词 · ' + UNITS.length + ' 个战区 · 6 张地图</div>' +
-      '<div class="small muted mt8">词库：墨墨「FCE 核心词 巧记速练」<br>音标 / 例句 / 搭配：Word Atlas（CC BY 4.0）</div>' +
+    h += '<div class="card mt12" style="text-align:center"><div class="b">🍗 和平单词 · THINK 吃鸡战场</div><div class="small muted mt8">' + fmtNum(PW.total) + ' 个词 · ' + UNITS.length + ' 个单元 · THINK 1-3 共 36 单元 + FCE 词库</div>' +
+      '<div class="small muted mt8">词库：THINK 1st Edition 单元词表 · 墨墨「FCE 核心词 巧记速练」<br>音标 / 例句 / 搭配：Word Atlas（CC BY 4.0）</div>' +
       '<div class="small muted mt8">给 ' + esc(S.name) + ' 做的英语吃鸡战场 · 数据只存在本机</div></div>';
     return h;
   }
@@ -2135,6 +2164,7 @@
     mgAgain: function () { mgAgain(); },
     mgExit: function () { mgExit(); },
     setGdif: function (a) { setGdif(a); },
+    setCur: function (a) { if (BY_ID[a]) { S.cur = a; save(); toast('📍 已设为你正在学的单元'); render(); window.scrollTo(0, 0); } },
     loot: function (a) { lootTap(parseInt(a, 10)); },
     sniperHit: function (a) { sniperHit(parseInt(a, 10)); },
     nadeTap: function () { nadeTap(); },

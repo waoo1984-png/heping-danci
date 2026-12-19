@@ -1,7 +1,7 @@
 {
-  "name": "和平单词 · FCE 吃鸡战场",
+  "name": "和平单词 · THINK 吃鸡战场",
   "short_name": "和平单词",
-  "description": "FCE 核心词 3864 词：训练场学单词、团队竞技、经典排位吃鸡、舔空投领零花钱",
+  "description": "THINK 1-3 教材单元 + FCE 词库：训练场学单词、团队竞技、经典排位吃鸡、舔空投领零花钱",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
